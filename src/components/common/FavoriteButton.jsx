@@ -1,10 +1,11 @@
 // src/components/common/FavoriteButton.jsx
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Heart } from "lucide-react";
+import { useIsFavorited } from "../../hooks/useFavorites";
 
 /**
  * FavoriteButton Component
- * Toggles favorite status with localStorage support
+ * Uses the app's favorites hooks to toggle favorites via API.
  */
 export default function FavoriteButton({
   recipeId,
@@ -13,9 +14,9 @@ export default function FavoriteButton({
   initialCount = 0,
   size = "md",
 }) {
-  const [isFavorited, setIsFavorited] = useState(false);
-  const [favoriteCount, setFavoriteCount] = useState(initialCount);
   const [isAnimating, setIsAnimating] = useState(false);
+  const { isFavorited, loading: favLoading, toggleFavorite } =
+    useIsFavorited(recipeId);
 
   // Size variants
   const sizes = {
@@ -30,47 +31,24 @@ export default function FavoriteButton({
     lg: "w-6 h-6",
   };
 
-  // Check if recipe is favorited on mount
-  useEffect(() => {
-    const favorites = JSON.parse(localStorage.getItem("favorites") || "[]");
-    setIsFavorited(favorites.includes(recipeId));
-  }, [recipeId]);
-
   const handleToggle = async (e) => {
     e.stopPropagation(); // Prevent card click
 
     setIsAnimating(true);
     setTimeout(() => setIsAnimating(false), 300);
 
-    // Toggle in localStorage
-    const favorites = JSON.parse(localStorage.getItem("favorites") || "[]");
-    const index = favorites.indexOf(recipeId);
+    const result = await toggleFavorite();
 
-    let newFavoritedState;
-    if (index > -1) {
-      // Remove from favorites
-      favorites.splice(index, 1);
-      newFavoritedState = false;
-      setFavoriteCount((prev) => Math.max(0, prev - 1));
-    } else {
-      // Add to favorites
-      favorites.push(recipeId);
-      newFavoritedState = true;
-      setFavoriteCount((prev) => prev + 1);
-    }
-
-    localStorage.setItem("favorites", JSON.stringify(favorites));
-    setIsFavorited(newFavoritedState);
-
-    // Call parent callback if provided
+    // Notify parent if provided
     if (onToggle) {
-      onToggle(recipeId, newFavoritedState);
+      onToggle(recipeId, result ? !isFavorited : isFavorited);
     }
   };
 
   return (
     <button
       onClick={handleToggle}
+      disabled={favLoading}
       className={`
         ${sizes[size]} rounded-full flex items-center justify-center gap-1.5
         transition-all duration-200 
@@ -93,9 +71,9 @@ export default function FavoriteButton({
           ${isAnimating ? "animate-pulse" : ""}
         `}
       />
-      {showCount && favoriteCount > 0 && (
+      {showCount && initialCount > 0 && (
         <span className="text-xs font-semibold">
-          {favoriteCount > 999 ? "999+" : favoriteCount}
+          {initialCount > 999 ? "999+" : initialCount}
         </span>
       )}
     </button>

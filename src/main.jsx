@@ -1,5 +1,5 @@
 // src/main.jsx
-import { StrictMode, useState } from "react";
+import { StrictMode, useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import SplashScreen from "./pages/SplashScreen";
 import HomePage from "./pages/HomePage";
@@ -26,6 +26,25 @@ function AppRoot() {
     setShowSplash(false);
   };
 
+  // On mount, check for deep-link params (recipe & category) so opening a link
+  // like `/?recipe=<id>&category=makanan` will take user directly to detail.
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const recipeParam = params.get("recipe");
+      const categoryParam = params.get("category");
+      if (recipeParam) {
+        // Skip splash and go directly to detail
+        setShowSplash(false);
+        setSelectedRecipeId(recipeParam);
+        setSelectedCategory(categoryParam || "makanan");
+        setMode("detail");
+      }
+    } catch (err) {
+      // ignore
+    }
+  }, []);
+
   const handleNavigation = (page) => {
     setCurrentPage(page);
     setMode("list");
@@ -41,6 +60,14 @@ function AppRoot() {
     setSelectedRecipeId(recipeId);
     setSelectedCategory(category || currentPage);
     setMode("detail");
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("recipe", recipeId);
+      if (category) url.searchParams.set("category", category);
+      window.history.replaceState({}, "", url);
+    } catch (err) {
+      // ignore
+    }
   };
 
   const handleEditRecipe = (recipeId) => {
@@ -54,6 +81,14 @@ function AppRoot() {
     setMode("list");
     setSelectedRecipeId(null);
     setEditingRecipeId(null);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("recipe");
+      url.searchParams.delete("category");
+      window.history.replaceState({}, "", url);
+    } catch (err) {
+      // ignore
+    }
   };
 
   const handleCreateSuccess = (newRecipe) => {

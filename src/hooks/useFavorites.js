@@ -25,10 +25,22 @@ export function useFavorites() {
       setError(null);
       const response = await favoriteService.getFavorites(userIdentifier);
 
-      if (response.success) {
-        setFavorites(response.data || []);
+      // Normalize different possible response shapes:
+      // - { success: true, data: [...] }
+      // - [...] (array directly)
+      // - { success: false, message: '...' }
+      if (!response) {
+        setFavorites([]);
+      } else if (Array.isArray(response)) {
+        setFavorites(response);
+      } else if (response.success && Array.isArray(response.data)) {
+        setFavorites(response.data);
+      } else if (response.data && Array.isArray(response.data)) {
+        setFavorites(response.data);
       } else {
-        setError(response.message || "Failed to fetch favorites");
+        // Unknown shape
+        setFavorites([]);
+        if (response.message) setError(response.message);
       }
     } catch (err) {
       setError(err.message || "An error occurred while fetching favorites");
@@ -102,6 +114,21 @@ export function useIsFavorited(recipeId) {
 
   const isFavorited = favorites.some((fav) => fav.id === recipeId);
 
+  // Support multiple favorite shapes: string ids, objects with id or recipe_id
+  const normalizedIsFavorited = (() => {
+    if (!recipeId) return false;
+    return favorites.some((fav) => {
+      if (!fav) return false;
+      if (typeof fav === "string" || typeof fav === "number") {
+        return String(fav) === String(recipeId);
+      }
+      if (fav.id) return String(fav.id) === String(recipeId);
+      if (fav.recipe_id) return String(fav.recipe_id) === String(recipeId);
+      if (fav.recipe && fav.recipe.id) return String(fav.recipe.id) === String(recipeId);
+      return false;
+    });
+  })();
+
   const toggleFavorite = async () => {
     const result = await toggle(recipeId);
     if (result) {
@@ -111,7 +138,7 @@ export function useIsFavorited(recipeId) {
   };
 
   return {
-    isFavorited,
+    isFavorited: normalizedIsFavorited,
     loading: fetchLoading || toggleLoading,
     toggleFavorite,
   };

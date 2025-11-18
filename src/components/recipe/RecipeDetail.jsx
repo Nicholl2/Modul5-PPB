@@ -12,6 +12,7 @@ import {
 import {
   ArrowLeft,
   Heart,
+  Share2,
   Clock,
   Users,
   ChefHat,
@@ -222,6 +223,33 @@ export default function RecipeDetail({
               >
                 <Trash2 className="w-4 h-4" />
                 <span className="hidden md:inline">Hapus</span>
+              </button>
+              <button
+                onClick={async () => {
+                  try {
+                    const shareUrl = `${window.location.origin}${window.location.pathname}?recipe=${recipeId}&category=${category}`;
+                    if (navigator.share) {
+                      await navigator.share({
+                        title: recipe.name,
+                        text: `Lihat resep ${recipe.name}`,
+                        url: shareUrl,
+                      });
+                    } else if (navigator.clipboard) {
+                      await navigator.clipboard.writeText(shareUrl);
+                      alert("Link resep disalin ke clipboard");
+                    } else {
+                      // Fallback: prompt
+                      window.prompt("Salin link berikut:", shareUrl);
+                    }
+                  } catch (err) {
+                    console.error("Share error", err);
+                    alert("Gagal membagikan link");
+                  }
+                }}
+                className="flex items-center gap-2 px-4 py-2 bg-gray-200 text-slate-700 rounded-lg hover:bg-gray-300 transition-colors"
+              >
+                <Share2 className="w-4 h-4" />
+                <span className="hidden md:inline">Bagikan</span>
               </button>
             </div>
           )}
